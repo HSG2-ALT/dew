@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dew in your browser</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com https://*.ggpht.com https://*.googleusercontent.com; media-src 'self' blob: https://*.googlevideo.com; connect-src 'self'; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="drops.css">
+<link rel="stylesheet" href="web.css">
+</head>
+<body data-view="home">
+<svg id="lenses" width="0" height="0" aria-hidden="true"></svg>
+<div id="ambient" aria-hidden="true"></div>
+
+<header id="top">
+  <button id="back" class="round glass" data-lens="16" data-bezel="11" data-thick="10" aria-label="Back"></button>
+  <div class="drag"></div>
+  <div id="winctl" class="glass" data-lens="18" data-bezel="13" data-thick="16">
+    <button data-win="min" aria-label="Minimize"></button>
+    <button data-win="max" aria-label="Maximize"></button>
+    <button data-win="close" aria-label="Close"></button>
+  </div>
+</header>
+
+<main id="page" tabindex="-1"></main>
+
+<section id="watch" aria-label="Player">
+  <div class="cols">
+    <div class="primary">
+      <div id="stage">
+        <video id="video" playsinline></video>
+        <img id="poster" alt="">
+        
+        <div id="note" role="status"></div>
+        <div id="controls">
+          <div id="line">
+            <span id="t0">0:00</span>
+            <div id="scrub" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0"><div class="rail"><i class="buf"></i><i class="pos"></i></div><span id="knob"></span><output></output></div>
+            <span id="t1"></span>
+          </div>
+          <div class="deck">
+            <div id="sound" class="glass" data-lens="24" data-bezel="21" data-thick="32" data-frost="1.2">
+              <button data-do="mute" aria-label="Mute"></button>
+              <input id="vol" type="range" min="0" max="1" step="0.01" aria-label="Volume">
+            </div>
+            <div id="transport" class="glass" data-lens="30" data-bezel="26" data-thick="38" data-frost="1.2" data-prism>
+              <button data-do="rewind" aria-label="Back 10 seconds" title="Back 10 seconds"></button>
+              <button id="go" data-do="play" aria-label="Play"></button>
+              <button data-do="skip" aria-label="Forward 10 seconds" title="Forward 10 seconds"></button>
+            </div>
+            <div id="tools" class="glass" data-lens="24" data-bezel="21" data-thick="32" data-frost="1.2">
+              <button data-do="subs" aria-label="Captions"></button>
+              <button data-do="tune" aria-label="Quality and speed"></button>
+              <button data-do="pip" aria-label="Picture in picture"></button>
+              <button data-do="full" aria-label="Full screen"></button>
+            </div>
+          </div>
+        </div>
+<div id="mini">
+          <button data-do="play" aria-label="Play"></button>
+          <button data-do="open" aria-label="Back to video"></button>
+          <button data-do="stop" aria-label="Close player"></button>
+        </div>
+      </div>
+      <div id="about"></div>
+    </div>
+    <aside id="next" aria-label="Up next"></aside>
+  </div>
+</section>
+
+<nav id="dock" class="glass" data-lens="32" data-bezel="30" data-thick="44" data-frost="1.2" data-prism aria-label="Main">
+  <span id="bead"></span>
+  <a href="#/" data-tab="home"></a>
+  <a href="#/drops" data-tab="drops"></a>
+  <a href="#/following" data-tab="following"></a>
+  <a href="#/library/downloads" data-tab="library"></a>
+  <form id="find" role="search">
+    <input id="q" type="search" placeholder="Search or paste a link" autocomplete="off" spellcheck="false" aria-label="Search or paste a link">
+  </form>
+</nav>
+<div id="hints" class="sheet glass" data-lens="28" data-bezel="24" data-thick="34" data-frost="9" data-still hidden></div>
+<div id="sheet" class="sheet glass" data-lens="28" data-bezel="26" data-thick="38" data-frost="9" data-still hidden></div>
+<div id="help" hidden></div>
+<div id="toast" role="status"></div>
+
+<script src="web.js"></script>
+<script src="icons.js"></script>
+<script src="glass.js"></script>
+<script src="player.js"></script>
+<script src="motion.js"></script>
+<script src="taste.js"></script>
+<script src="drops.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

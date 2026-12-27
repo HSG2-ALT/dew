@@ -1,0 +1,5 @@
+# Built or downloaded, not source
+/Dew/tools/
+/Dew/*.exe
+/Dew/*.dll
+target/

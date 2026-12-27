@@ -1,0 +1,39 @@
+# Dew
+
+A calm, quick video app for Windows and Linux, with a liquid glass interface that moves with your hand.
+
+- **Home** greets you with videos picked from what you watch.
+- **Drops** is a stack of short videos. Each one says why it's there.
+- **Following** gathers new videos from the channels you follow.
+- **Library** holds your downloads, saved videos, history and settings.
+
+What Dew learns about you stays on your device. There's no account.
+
+## Status
+
+| | |
+|---|---|
+| Windows 10 and 11 | Works |
+| Linux (WebKitGTK 4.1) | Experimental: built automatically, not tested yet |
+
+## How it fits together
+
+| Folder | What it is |
+|---|---|
+| `Dew/ui` | The interface, the same on Windows and Linux. Plain HTML, CSS and JavaScript, no build step. |
+| `engine` | The desktop app in Rust: window, video finding, downloads, MP4 writing. |
+| `site` | The website, with the real interface running in it. Put your repository name in `site/config.js`. After changing `Dew/ui`, run `site/make/make-web.ps1` to update it. |
+
+## Building
+
+**Desktop:** install [Rust](https://rustup.rs), then run `cargo build --release` in `engine`. Put the program next to `Dew/ui` and a `tools` folder holding [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [Deno](https://github.com/denoland/deno).
+
+**Everything at once:** on GitHub, open Actions, choose Build, then Run workflow. Both versions land on the Releases page.
+
+## Please note
+
+Dew is an independent project. It isn't connected to or endorsed by YouTube or Google. Playing videos without ads and downloading them go against YouTube's terms of service. It's meant for personal use, and only for saving videos you have the right to keep.
+
+## Licence
+
+MIT, see `LICENSE`. Other people's work in Dew is listed in `THIRD-PARTY.md`.

@@ -1,0 +1,193 @@
+/* Dew's glass and motion. The bending itself lives in glass.js.
+   One curve for everything: quick to answer, soft to land, never bouncing. */
+:root {
+  --glide: cubic-bezier(.32, .72, 0, 1);
+  /* Real springs, filled in by glass.js: smooth never overshoots, snap has a trace of life */
+  --smooth: var(--glide); --smooth-t: .5s; --snap: var(--glide); --snap-t: .5s;
+  --tint: light-dark(#f4fafa66, #0a242c6b);
+  --sheet: light-dark(#eef5f5d1, #10303ad1);
+  --shade: .34;
+}
+:root.frosted { --tint: light-dark(#eef5f5d9, #12323cdb); --sheet: light-dark(#eef5f5ed, #14333dee); }
+
+.glass { background: var(--tint); transition: background-color .4s, color .4s;
+  box-shadow: 0 18px 40px -14px rgb(4 24 31 / calc(var(--shade) * 1.25)), 0 3px 10px rgb(4 24 31 / calc(var(--shade) * .4)); }
+.glass::before { padding: 1.5px; z-index: 2; padding: 1px; background: linear-gradient(150deg, #ffffffd9, #ffffff38 30%, #ffffff1f 60%, #ffffff8c); }
+.glass::after { box-shadow: inset 0 0 0 .5px #04181f2e, inset 0 -10px 18px -14px #04181f40; }
+
+.sheet.glass { position: fixed; background: var(--sheet); padding: 0; animation: none; border-radius: 28px; backdrop-filter: blur(20px) saturate(1.6); }
+.sheet .scroll { position: relative; z-index: 1; padding: 8px; max-height: inherit; overflow-y: auto; scrollbar-width: none; border-radius: inherit; }
+#sheet { overflow: visible; }
+#hints { padding: 8px; }
+#hints button { position: relative; z-index: 1; }
+.sheet { --quiet: light-dark(#27424c, #bccfd4); }
+#sheet { contain: layout; }
+#sheet .scroll { will-change: transform, opacity; }
+.going { pointer-events: none; }
+.sheet button, .sheet h3 { border-radius: 20px; }
+#hints { transition: opacity .2s, scale var(--smooth-t) var(--smooth), display .2s allow-discrete; transform-origin: 60% 100%; }
+#hints[hidden] { opacity: 0; scale: .97; pointer-events: none; transition-duration: .14s; }
+@starting-style { #hints:not([hidden]) { opacity: 0; scale: .86; } }
+
+#toast { transition: opacity .25s, transform .4s var(--glide); }
+
+/* Content dissolves as it slides under the window strip */
+#top::before { content: ""; position: absolute; inset: 0 0 -26px; pointer-events: none; z-index: -1; opacity: 0; transition: opacity .25s; backdrop-filter: blur(10px); mask: linear-gradient(#000 25%, transparent); background: linear-gradient(color-mix(in srgb, var(--base) 55%, transparent), transparent); }
+.scrolled #top::before { opacity: 1; }
+
+/* Window buttons: one small piece of glass, with room for the corner to stay an easy target */
+#winctl.glass { display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 4px; margin: 10px 12px 0 0; border-radius: 18px; align-self: flex-start; }
+#winctl button { position: relative; z-index: 1; width: 34px; height: 28px; border-radius: 14px; display: grid; place-items: center; transition: background-color .16s, color .16s, scale var(--snap-t) var(--snap); }
+#winctl button::after { content: ""; position: absolute; inset: -14px -1px -4px; }
+#winctl [data-win=close]::after { right: -18px; }
+#winctl svg { width: 13px; height: 13px; opacity: .78; }
+#winctl button:hover { background: light-dark(#0f2a331f, #ffffff26); }
+#winctl button:hover svg { opacity: 1; }
+#winctl [data-win=close]:hover { background: #e4574a; color: #fff; }
+#winctl button:active { scale: .88; }
+
+/* A slim scrollbar that stays out of the way */
+html, .scroll { scrollbar-width: auto; scrollbar-color: auto; }
+::-webkit-scrollbar { width: 12px; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-track { background: none; }
+::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 6px; background: light-dark(#0f2a3347, #e6f1f247) padding-box; min-height: 48px; }
+::-webkit-scrollbar-thumb:hover { border-width: 3px; background-color: light-dark(#0f2a3380, #e6f1f280); }
+.sheet .scroll::-webkit-scrollbar { width: 0; }
+#stage.idle.started::after { display: none; }
+
+.name { padding-bottom: .14em; margin-bottom: -.14em; }
+
+/* Dock */
+#dock { transition: background-color .4s, color .4s; color: var(--ink); }
+#dock a { transition: color .25s; }
+#dock a[aria-current] { background: none; color: light-dark(#fff, #0c2026); }
+/* Solid at rest; lifted, it turns into a clear lens you can see the icons through */
+#bead { --lift: 0; position: absolute; left: 0; top: 7px; width: 68px; height: 54px; border-radius: 27px; opacity: 0; pointer-events: none; z-index: 0; will-change: transform; transition: opacity .2s;
+  background: color-mix(in srgb, var(--ink) calc((1 - var(--lift)) * 100%), light-dark(#ffffff8c, #ffffff2e));
+  box-shadow: inset 0 0 0 calc(var(--lift) * 1.2px) #ffffffd9, inset 0 calc(var(--lift) * 3px) 6px #ffffff66, inset 0 calc(var(--lift) * -5px) 9px -4px #04181f59, 0 calc(var(--lift) * 9px) 20px -7px #04181f8c; }
+#dock a svg { transition: scale var(--smooth-t) var(--smooth); }
+#dock.lifted a[aria-current] { color: var(--ink); }
+#dock a.near svg { scale: 1.24; }
+#dock a:not([aria-current]):hover { background: none; }
+#dock a:not([aria-current]):hover svg { scale: 1.12; }
+#dock { touch-action: none; }
+[data-view=watch] #bead { width: 44px; }
+[data-view=watch] #dock a small { display: none; }
+#q { transition: background-color .4s; background: light-dark(#ffffff94, #04181f75); }
+#ring { position: absolute; inset: 1px 3px; border-radius: 26px; padding: 3px; background: conic-gradient(var(--sun) calc(var(--done, 0) * 1turn), #7f9aa155 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); opacity: 0; transition: opacity .25s; }
+#ring.on { opacity: 1; }
+
+/* Thumbnails lean in toward the pointer */
+.pic img.in, .tile:hover .pic img.in { transition: opacity .2s, scale var(--smooth-t) var(--smooth); }
+.tile > .pic { transition: scale var(--smooth-t) var(--smooth); }
+.tile > .pic:hover img.in { scale: 1.055; }
+.acts { transform: scale(.8); transition: opacity .15s, transform var(--snap-t) var(--snap); }
+.tile:hover .acts, .tile:focus-within .acts { transform: none; }
+/* Controls rise one after another */
+#line, .deck .glass { transition: translate var(--smooth-t) var(--smooth); translate: 0 16px; }
+.deck #sound, .deck #tools { transition-delay: .05s; }
+#transport { transition-delay: .025s; }
+#stage.show :is(#line, .deck .glass) { translate: 0; }
+
+/* Pressing answers at once; letting go eases back */
+:is(.btn, .icon, .round, .acts button, #controls button, #mini button, .choice button) { transition: scale var(--snap-t) var(--snap), background-color .15s, opacity .2s, color .15s; }
+:is(.btn, .icon, .round, .acts button, #controls button, #mini button, .choice button):active { scale: .9; transition-duration: .08s; }
+.tile > .pic:active { scale: .965; transition-duration: .1s; }
+.pic img, .tile:hover .pic img { transform: none; transition: opacity .2s; opacity: 0; }
+.pic img.in, .tile:hover .pic img.in { opacity: 1; }
+
+#ambient { opacity: 1; background: none; filter: none; mask: linear-gradient(#000, transparent); }
+/* Blurred at a tenth of the size, then enlarged: same glow, a fraction of the work */
+#ambient i { position: absolute; left: 0; top: 0; width: 10%; height: 10%; transform: scale(10); transform-origin: 0 0; will-change: opacity; opacity: .36; background-size: cover; background-position: center; filter: blur(9px) saturate(1.5); transition: opacity .9s; }
+#ambient i.out { opacity: 0; }
+@starting-style { #ambient i { opacity: 0; } }
+
+body:not([data-view=watch]) #stage { animation: none; cursor: grab; touch-action: none; transition: scale var(--smooth-t) var(--smooth), box-shadow .3s; }
+body:not([data-view=watch]) #stage.held { cursor: grabbing; scale: 1.035; box-shadow: 0 34px 70px -18px #04181fcc; }
+
+/* Full screen */
+html:has(body.full) { overflow: hidden; scrollbar-gutter: auto; }
+body.full #stage { position: fixed; inset: 0; z-index: 90; width: 100%; height: 100%; max-height: none; border-radius: 0; background: #000; }
+body.full .sheet { z-index: 95; }
+body.full #controls { inset: auto 40px 34px; }
+body.full :is(#dock, #top) { visibility: hidden; }
+
+/* ---------- player ---------- */
+svg.i text { font: 700 72px "Segoe UI Variable Display", "Segoe UI", sans-serif; text-anchor: middle; letter-spacing: -.03em; }
+svg.i path { transform-origin: 50% 50%; transform-box: view-box; }
+#stage { container-type: inline-size; }
+#stage::before { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, #020c10b8); opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 1; }
+#stage.show::before { opacity: 1; }
+#stage.failed::before { display: none; }
+#mini { z-index: 2; }
+#controls { inset: auto 22px 20px; display: grid; gap: 12px; z-index: 2; --tint: #0a1f2657; --well: #ffffff2e; transition: opacity .25s, translate var(--smooth-t) var(--smooth); translate: 0 10px; }
+#stage.show #controls, #stage:has(#controls :focus-visible) #controls { opacity: 1; translate: 0; }
+#stage:not(.show):not(:has(#controls :focus-visible)) #controls { pointer-events: none; }
+#line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 4px #020c10b3; }
+#line span { min-width: 38px; }
+#t1 { text-align: right; opacity: .78; }
+#scrub { height: 28px; margin: 0; cursor: pointer; }
+.rail, #scrub:hover .rail { height: 6px; border-radius: 8px; background: #ffffff42; transition: height var(--smooth-t) var(--smooth); }
+#scrub:hover .rail, #scrub.drag .rail { height: 13px; }
+.buf { background: #ffffff3d; }
+.pos { background: #fff; transition: background-color .2s; }
+#scrub:hover .pos, #scrub.drag .pos { background: var(--sun); }
+#scrub output { bottom: 32px; padding: 5px 13px 6px; border-radius: 14px; background: #0a1f26e0; box-shadow: inset 0 0 0 1px #ffffff38; transition: opacity .15s; }
+#scrub.drag output { opacity: 1; }
+/* The playhead turns to glass while you hold it */
+#knob { position: absolute; top: 50%; width: 34px; height: 24px; margin: -12px 0 0 -17px; border-radius: 12px; pointer-events: none; opacity: 0; scale: .4; transition: opacity .16s, scale var(--snap-t) var(--snap), background-color .2s; background: #fff; box-shadow: 0 3px 10px #020c1099; }
+#scrub:hover #knob { opacity: 1; scale: .72; }
+#scrub.drag #knob { opacity: 1; scale: 1.12; background: #ffffff52; box-shadow: inset 0 0 0 1.3px #fffffff0, inset 0 3px 6px #ffffff8c, inset 0 -4px 7px -3px #04181f66, 0 5px 14px #020c10a6; }
+
+.deck { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.deck .glass { height: 48px; border-radius: 24px; display: flex; align-items: center; padding: 0 5px; }
+.deck .glass > * { position: relative; z-index: 1; }
+.deck button { width: 42px; height: 38px; border-radius: 19px; display: grid; place-items: center; flex: none; }
+.deck button svg { width: 24px; height: 24px; filter: drop-shadow(0 1px 2px #020c1080); }
+.deck button:hover { background: var(--well); }
+.deck button[aria-pressed=true] { background: #fff; color: #0c2026; }
+.deck button[aria-pressed=true] svg { filter: none; }
+#sound { justify-self: start; }
+#tools { justify-self: end; }
+#transport.glass { height: 60px; border-radius: 30px; padding: 0 9px; gap: 4px; }
+#transport button { width: 48px; height: 46px; border-radius: 23px; }
+#transport button svg { width: 28px; height: 28px; }
+#transport #go { width: 58px; }
+#transport #go svg { width: 34px; height: 34px; }
+#sound #vol { width: 0; opacity: 0; margin: 0; transition: width var(--smooth-t) var(--smooth), margin var(--smooth-t) var(--smooth), opacity .2s; }
+#sound:hover #vol, #sound #vol:focus-visible { width: 88px; margin: 0 12px 0 4px; opacity: 1; }
+#vol { appearance: none; height: 20px; background: none; }
+#vol::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(#fff, #fff) 0 / calc(var(--v, 1) * 100%) no-repeat #ffffff42; }
+#vol::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -5px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px #020c1080; }
+
+/* Play and pause trade places through a soft blur; the arrows lean the way they jump */
+.pp { position: relative; }
+.pp svg { grid-area: 1 / 1; transition: opacity .2s, scale var(--snap-t) var(--snap), filter .25s; }
+.pp svg:first-child, .pp.on svg:last-child { opacity: 0; scale: .45; filter: blur(5px); }
+.pp.on svg:first-child { opacity: 1; scale: 1; filter: none; }
+#stage:not(.started).busy #controls .deck { opacity: .55; }
+@container (max-width: 640px) { #tools [data-do=pip], #sound { display: none; } .deck { grid-template-columns: auto 1fr; } #controls { gap: 6px; } }
+@container (max-width: 430px) { [data-do=rewind], [data-do=skip] { display: none; } }
+
+.choice { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 34px; }
+.choice button { width: 216px; padding: 10px 10px 14px; border-radius: 26px; text-align: left; background: var(--well); }
+.choice [aria-pressed=true] { box-shadow: 0 0 0 2.5px var(--sun); }
+.choice b, .choice small { display: block; padding: 0 8px; }
+.choice b { margin-top: 12px; font-size: 15px; }
+.choice small { color: var(--quiet); font-size: 13px; }
+.demo { display: grid; place-items: center; height: 104px; border-radius: 17px; background: repeating-linear-gradient(115deg, #e2705a 0 22px, #f3b35a 22px 44px, #4f9bb0 44px 66px, #173f4b 66px 88px); }
+.demo i { width: 128px; height: 42px; border-radius: 21px; background: #f2f8f84d; backdrop-filter: blur(2px) saturate(1.6); box-shadow: inset 0 0 0 1.3px #ffffffb3, 0 8px 18px -8px #04181f99; }
+.demo.mist i { background: #eef5f5cf; backdrop-filter: blur(9px); }
+.demo.day { background: #dde7e8; } .demo.night { background: #0c2026; } .demo.both { background: linear-gradient(110deg, #dde7e8 50%, #0c2026 50%); }
+.set h2 { font-size: 21px; margin-bottom: 14px; }
+
+@media (prefers-reduced-transparency: reduce) { .glass, .sheet.glass { background: var(--base); backdrop-filter: none !important; } }
+@media (prefers-contrast: more) { .glass, .sheet.glass { background: var(--base); outline: 2px solid var(--ink); } }
+
+/* No glass to draw until there's a video to control */
+#stage:not(.started):not(.failed) #controls { visibility: hidden; }
+#stage:not(.started)::before { display: none; }
+
+body.warm:not([data-view=watch]):not(.playing) #watch { display: block; position: fixed; inset: 0; visibility: hidden; pointer-events: none; }
+body.warm:not([data-view=watch]):not(.playing) #controls { display: grid; }

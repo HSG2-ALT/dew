@@ -1,0 +1,3 @@
+﻿# Rebuilding Dew needs Rust. In this folder run: cargo build --release
+# then copy target\release\Dew.exe next to the ui and tools folders and stamp its icon:
+# powershell -File icon.ps1 <path to Dew.exe> dew.ico

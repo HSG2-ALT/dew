@@ -1,0 +1,81 @@
+name: Build
+
+# Open the Actions tab, choose Build, then Run workflow. The finished apps land on the Releases page.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release
+        default: v1.0
+        required: true
+permissions:
+  contents: write
+
+env:
+  YTDLP: 2026.12.12
+  DENO: v2.9.10
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: cargo build --release --manifest-path engine/Cargo.toml
+      - name: Put the app together
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory out/Dew/tools/yt-dlp, out/Dew/tools/deno | Out-Null
+          Copy-Item engine/target/release/Dew.exe out/Dew
+          ./engine/icon.ps1 (Resolve-Path out/Dew/Dew.exe) (Resolve-Path engine/dew.ico)
+          Copy-Item Dew/ui out/Dew -Recurse
+          Invoke-WebRequest "https://github.com/yt-dlp/yt-dlp/releases/download/$env:YTDLP/yt-dlp_win.zip" -OutFile yt.zip
+          Invoke-WebRequest "https://github.com/yt-dlp/yt-dlp/releases/download/$env:YTDLP/SHA2-256SUMS" -OutFile yt.sums
+          Invoke-WebRequest "https://github.com/denoland/deno/releases/download/$env:DENO/deno-x86_64-pc-windows-msvc.zip" -OutFile deno.zip
+          Invoke-WebRequest "https://github.com/denoland/deno/releases/download/$env:DENO/deno-x86_64-pc-windows-msvc.zip.sha256sum" -OutFile deno.sums
+          if ((Get-Content yt.sums -Raw) -notmatch (Get-FileHash yt.zip).Hash) { throw 'yt-dlp checksum does not match' }
+          if ((Get-Content deno.sums -Raw) -notmatch (Get-FileHash deno.zip).Hash) { throw 'Deno checksum does not match' }
+          Expand-Archive yt.zip out/Dew/tools/yt-dlp
+          Expand-Archive deno.zip out/Dew/tools/deno
+          Copy-Item LICENSE, THIRD-PARTY.md out/Dew
+          Compress-Archive out/Dew Dew-windows.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: Dew-windows.zip }
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libssl-dev
+      - run: cargo build --release --manifest-path engine/Cargo.toml
+      - name: Put the app together
+        run: |
+          set -e
+          mkdir -p out/Dew/tools/yt-dlp out/Dew/tools/deno
+          cp engine/target/release/Dew out/Dew/dew
+          cp -r Dew/ui LICENSE THIRD-PARTY.md out/Dew/
+          curl -fsSLo yt-dlp_linux "https://github.com/yt-dlp/yt-dlp/releases/download/$YTDLP/yt-dlp_linux"
+          curl -fsSL "https://github.com/yt-dlp/yt-dlp/releases/download/$YTDLP/SHA2-256SUMS" | grep ' yt-dlp_linux$' | sha256sum -c -
+          install -m755 yt-dlp_linux out/Dew/tools/yt-dlp/yt-dlp
+          curl -fsSLO "https://github.com/denoland/deno/releases/download/$DENO/deno-x86_64-unknown-linux-gnu.zip"
+          curl -fsSL "https://github.com/denoland/deno/releases/download/$DENO/deno-x86_64-unknown-linux-gnu.zip.sha256sum" | sha256sum -c -
+          unzip -q deno-x86_64-unknown-linux-gnu.zip -d out/Dew/tools/deno
+          tar -czf Dew-linux.tar.gz -C out Dew
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: Dew-linux.tar.gz }
+
+  release:
+    # Windows has to work. Linux is added when it builds, and doesn't hold Windows back.
+    if: always() && needs.windows.result == 'success'
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true }
+      - name: Put the apps on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" || gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Dew $VERSION" --notes "Windows: unpack Dew-windows.zip and open Dew. Linux is experimental."
+          for f in Dew-windows.zip Dew-linux.tar.gz; do if [ -f "$f" ]; then gh release upload "$VERSION" "$f" --repo "$GITHUB_REPOSITORY" --clobber; fi; done
