@@ -6,14 +6,17 @@ on:
     inputs:
       version:
         description: Version to release
-        default: v1.0
+        default: v1.1
         required: true
+
 permissions:
   contents: write
 
 env:
   YTDLP: 2026.12.12
   DENO: v2.9.10
+  APPIMAGETOOL: 1.9.1
+  APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
 
 jobs:
   windows:
@@ -38,31 +41,77 @@ jobs:
           Expand-Archive yt.zip out/Dew/tools/yt-dlp
           Expand-Archive deno.zip out/Dew/tools/deno
           Copy-Item LICENSE, THIRD-PARTY.md out/Dew
-          Compress-Archive out/Dew Dew-windows.zip
+      - name: Make the installer
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y | Select-Object -Last 3 }
+          & $iscc /Qp "/DVersion=$($env:VERSION.TrimStart('v'))" packaging\dew.iss
+          if ($LASTEXITCODE) { throw 'The installer could not be made' }
+      - name: Install it and open it
+        shell: pwsh
+        run: |
+          Start-Process ./Dew-Setup.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          $app = "$env:LOCALAPPDATA\Programs\Dew"
+          foreach ($f in "$app\Dew.exe", "$app\ui\index.html", "$app\tools\yt-dlp\yt-dlp.exe", "$app\tools\deno\deno.exe", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Dew.lnk") { if (-not (Test-Path $f)) { throw "Missing after installing: $f" } }
+          $env:DEW_HOME = "$env:RUNNER_TEMP\dew"
+          $p = Start-Process "$app\Dew.exe" -PassThru
+          Start-Sleep 15
+          if ($p.HasExited) { throw "Dew closed by itself, code $($p.ExitCode)" }
+          if (-not (Test-Path "$env:DEW_HOME\data\web\EBWebView")) { throw 'Dew opened no page' }
+          Stop-Process -Id $p.Id
+          'Installed and opened'
       - uses: actions/upload-artifact@v4
-        with: { name: windows, path: Dew-windows.zip }
+        with: { name: windows, path: Dew-Setup.exe }
 
   linux:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libssl-dev
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libssl-dev desktop-file-utils xvfb imagemagick
       - run: cargo build --release --manifest-path engine/Cargo.toml
       - name: Put the app together
         run: |
           set -e
-          mkdir -p out/Dew/tools/yt-dlp out/Dew/tools/deno
-          cp engine/target/release/Dew out/Dew/dew
-          cp -r Dew/ui LICENSE THIRD-PARTY.md out/Dew/
+          bin=AppDir/usr/bin
+          mkdir -p $bin/tools/yt-dlp $bin/tools/deno
+          install -m755 engine/target/release/Dew $bin/dew
+          cp -r Dew/ui LICENSE THIRD-PARTY.md $bin/
           curl -fsSLo yt-dlp_linux "https://github.com/yt-dlp/yt-dlp/releases/download/$YTDLP/yt-dlp_linux"
           curl -fsSL "https://github.com/yt-dlp/yt-dlp/releases/download/$YTDLP/SHA2-256SUMS" | grep ' yt-dlp_linux$' | sha256sum -c -
-          install -m755 yt-dlp_linux out/Dew/tools/yt-dlp/yt-dlp
+          install -m755 yt-dlp_linux $bin/tools/yt-dlp/yt-dlp
           curl -fsSLO "https://github.com/denoland/deno/releases/download/$DENO/deno-x86_64-unknown-linux-gnu.zip"
           curl -fsSL "https://github.com/denoland/deno/releases/download/$DENO/deno-x86_64-unknown-linux-gnu.zip.sha256sum" | sha256sum -c -
-          unzip -q deno-x86_64-unknown-linux-gnu.zip -d out/Dew/tools/deno
-          tar -czf Dew-linux.tar.gz -C out Dew
+          unzip -q deno-x86_64-unknown-linux-gnu.zip -d $bin/tools/deno
+          install -m755 packaging/AppRun AppDir/AppRun
+          cp packaging/dew.desktop AppDir/
+          tail -c +23 engine/dew.ico > AppDir/dew.png # the icon file is one PNG behind a 22-byte header
+          file AppDir/dew.png | grep -q 'PNG image data, 256 x 256'
+      - name: Make the AppImage
+        run: |
+          set -e
+          curl -fsSLo appimagetool "https://github.com/AppImage/appimagetool/releases/download/$APPIMAGETOOL/appimagetool-x86_64.AppImage"
+          echo "$APPIMAGETOOL_SHA256  appimagetool" | sha256sum -c -
+          chmod +x appimagetool
+          ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir Dew.AppImage
+          chmod +x Dew.AppImage
+      - name: Open it
+        run: |
+          export DEW_HOME="$RUNNER_TEMP/dew" APPIMAGE_EXTRACT_AND_RUN=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
+          Xvfb :9 -screen 0 1366x850x24 & sleep 2
+          DISPLAY=:9 ./Dew.AppImage > dew.log 2>&1 & app=$!
+          sleep 20
+          DISPLAY=:9 import -window root linux-screen.png || true
+          cat dew.log
+          kill -0 $app || { echo 'Dew closed by itself'; exit 1; }
+          kill $app
       - uses: actions/upload-artifact@v4
-        with: { name: linux, path: Dew-linux.tar.gz }
+        if: always()
+        with: { name: linux-screen, path: linux-screen.png, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: Dew.AppImage }
 
   release:
     # Windows has to work. Linux is added when it builds, and doesn't hold Windows back.
@@ -77,5 +126,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
         run: |
-          gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" || gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Dew $VERSION" --notes "Windows: unpack Dew-windows.zip and open Dew. Linux is experimental."
-          for f in Dew-windows.zip Dew-linux.tar.gz; do if [ -f "$f" ]; then gh release upload "$VERSION" "$f" --repo "$GITHUB_REPOSITORY" --clobber; fi; done
+          gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" || gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Dew $VERSION" --notes "Windows: open Dew-Setup.exe. Linux: allow Dew.AppImage to run as a program, then open it. It needs WebKitGTK 4.1."
+          for f in Dew-Setup.exe Dew.AppImage; do if [ -f "$f" ]; then gh release upload "$VERSION" "$f" --repo "$GITHUB_REPOSITORY" --clobber; fi; done
+          gh release edit "$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --latest

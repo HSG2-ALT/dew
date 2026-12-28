@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Dew
+Comment=Watch and save videos
+Exec=dew
+Icon=dew
+Categories=AudioVideo;Video;Player;
+Terminal=false

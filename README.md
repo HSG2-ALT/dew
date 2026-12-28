@@ -9,6 +9,13 @@ A calm, quick video app for Windows and Linux, with a liquid glass interface tha
 
 What Dew learns about you stays on your device. There's no account.
 
+## Download
+
+Get the newest version from the [Releases page](https://github.com/HSG2-ALT/dew/releases/latest), or try Dew [in your browser](https://hsg2-alt.github.io/dew/).
+
+- **Windows:** open `Dew-Setup.exe`. It installs for you only and adds Dew to the Start menu. Windows may warn about it, because Dew isn't signed.
+- **Linux:** right-click `Dew.AppImage`, allow it to run as a program, then open it. It needs WebKitGTK 4.1, which many desktops already have.
+
 ## Status
 
 | | |
@@ -22,6 +29,7 @@ What Dew learns about you stays on your device. There's no account.
 |---|---|
 | `Dew/ui` | The interface, the same on Windows and Linux. Plain HTML, CSS and JavaScript, no build step. |
 | `engine` | The desktop app in Rust: window, video finding, downloads, MP4 writing. |
+| `packaging` | What the Windows installer and the Linux AppImage are made from. |
 | `site` | The website, with the real interface running in it. Put your repository name in `site/config.js`. After changing `Dew/ui`, run `site/make/make-web.ps1` to update it. |
 
 ## Building

@@ -1,0 +1,14 @@
+#!/bin/sh
+# Starts Dew from inside the AppImage.
+here="$(dirname "$(readlink -f "$0")")"
+if ! ldconfig -p 2>/dev/null | grep -q 'libwebkit2gtk-4\.1\.so' && ! ls /usr/lib*/libwebkit2gtk-4.1.so* /usr/lib/*/libwebkit2gtk-4.1.so* >/dev/null 2>&1; then
+  text="Dew needs WebKitGTK 4.1. Install it, then open Dew again.
+
+Ubuntu, Debian, Mint:  sudo apt install libwebkit2gtk-4.1-0
+Fedora:  sudo dnf install webkit2gtk4.1
+Arch:  sudo pacman -S webkit2gtk-4.1"
+  echo "$text" >&2
+  command -v zenity >/dev/null 2>&1 && zenity --info --title=Dew --text="$text"
+  exit 1
+fi
+exec "$here/usr/bin/dew" "$@"
