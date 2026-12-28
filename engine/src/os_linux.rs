@@ -1,5 +1,5 @@
 //! The Linux side of what os.rs does on Windows.
-use std::{fs, io, os::unix::{fs::FileExt, process::CommandExt}, path::Path, process::{Child, Command}, sync::OnceLock};
+use std::{fs, io, os::unix::fs::FileExt, path::Path, process::{Child, Command}, sync::OnceLock};
 
 /// Holds a lock file for as long as Dew runs, so a second copy knows to leave.
 pub fn first_instance(home: Option<&Path>) -> bool {
@@ -25,11 +25,9 @@ pub fn region() -> &'static str {
     })
 }
 
-/// Helpers get told to stop if Dew goes away.
-pub fn quiet(c: &mut Command) -> &mut Command {
-    unsafe extern "C" { fn prctl(option: i32, arg: u64) -> i32; }
-    unsafe { c.pre_exec(|| { prctl(1, 15); Ok(()) }) }
-}
+/// Helpers wait on a pipe from Dew, so they end by themselves when Dew does. (Asking Linux to end
+/// them with their parent doesn't work here: it means the thread that started them, not Dew.)
+pub fn quiet(c: &mut Command) -> &mut Command { c }
 pub fn tie(_: &Child) {}
 
 pub fn dark_mode() -> bool {
