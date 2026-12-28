@@ -21,6 +21,11 @@ fn finish(mut r: ureq::http::Response<ureq::Body>) -> Res<Vec<u8>> {
 pub fn get(url: &str) -> Res<Vec<u8>> { finish(agent().get(url).call().map_err(offline)?) }
 pub fn post(url: &str, body: String) -> Res<Vec<u8>> { finish(agent().post(url).header("Content-Type", "application/json").send(body).map_err(offline)?) }
 
+/// For Google's sign-in and account pages, where an error answer still says something useful.
+pub fn send(url: &str, kind: &str, body: String) -> Res<(u16, Vec<u8>)> { both(agent().post(url).header("Content-Type", kind).send(body).map_err(offline)?) }
+pub fn get_as(url: &str, key: &str) -> Res<(u16, Vec<u8>)> { both(agent().get(url).header("Authorization", format!("Bearer {key}")).call().map_err(offline)?) }
+fn both(mut r: ureq::http::Response<ureq::Body>) -> Res<(u16, Vec<u8>)> { Ok((r.status().as_u16(), r.body_mut().read_to_vec().map_err(offline)?)) }
+
 /// One piece of a stream, with the stream's full size. Only ever talks to YouTube's video servers.
 pub fn range(url: &str, agent_name: &str, from: u64, to: u64) -> Res<(Vec<u8>, u64)> {
     let host = url.strip_prefix("https://").and_then(|u| u.split(['/', '?', ':']).next()).unwrap_or("");

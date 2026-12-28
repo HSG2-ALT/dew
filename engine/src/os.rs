@@ -1,6 +1,6 @@
 //! The few things Dew asks Windows for directly.
 use std::{collections::hash_map::DefaultHasher, fs, hash::{Hash, Hasher}, io, os::windows::{fs::FileExt, io::AsRawHandle, process::CommandExt}, path::Path, process::{Child, Command}, ptr::null, sync::OnceLock};
-use windows_sys::Win32::{Foundation::*, Globalization::GetUserDefaultGeoName, System::{JobObjects::*, Threading::CreateMutexW}, UI::WindowsAndMessaging::*};
+use windows_sys::Win32::{Foundation::*, Security::Cryptography::*, Globalization::GetUserDefaultGeoName, System::{JobObjects::*, Threading::CreateMutexW}, UI::WindowsAndMessaging::*};
 
 fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
 
@@ -57,6 +57,21 @@ pub fn move_file(from: &Path, to: &Path) -> io::Result<()> {
     if fs::rename(from, to).is_ok() { return Ok(()); }
     fs::copy(from, to).inspect_err(|_| { let _ = fs::remove_file(to); })?;
     fs::remove_file(from)
+}
+
+/// Locks a secret so only this Windows account can read it.
+pub fn put_secret(to: &Path, b: &[u8]) -> io::Result<()> { fs::write(to, crypt(b, true).ok_or_else(io::Error::last_os_error)?) }
+pub fn take_secret(from: &Path) -> Option<String> { String::from_utf8(crypt(&fs::read(from).ok()?, false)?).ok() }
+fn crypt(b: &[u8], lock: bool) -> Option<Vec<u8>> {
+    let i = CRYPT_INTEGER_BLOB { cbData: b.len() as u32, pbData: b.as_ptr() as *mut u8 };
+    let mut o = CRYPT_INTEGER_BLOB { cbData: 0, pbData: std::ptr::null_mut() };
+    unsafe {
+        let ok = if lock { CryptProtectData(&i, null(), null(), null(), null(), CRYPTPROTECT_UI_FORBIDDEN, &mut o) } else { CryptUnprotectData(&i, std::ptr::null_mut(), null(), null(), null(), CRYPTPROTECT_UI_FORBIDDEN, &mut o) };
+        if ok == 0 { return None; }
+        let out = std::slice::from_raw_parts(o.pbData, o.cbData as usize).to_vec();
+        LocalFree(o.pbData as _);
+        Some(out)
+    }
 }
 
 pub fn use_exe_icon(w: &tao::window::Window) {

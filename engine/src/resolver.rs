@@ -161,7 +161,7 @@ fn read(s: &str) -> Res<Video> {
         for (lang, l) in d[key].as_object().into_iter().flatten() {
             if lang == "live_chat" || (auto && !lang.ends_with("-orig")) { continue; }
             if let Some(v) = l.as_array().into_iter().flatten().find(|v| v["ext"] == "vtt") {
-                names.push(json!({ "lang": lang, "name": v["name"].as_str().unwrap_or(lang) }));
+                names.push(json!({ "lang": lang, "name": v["name"].as_str().unwrap_or(lang), "auto": auto }));
                 subs.insert(lang.clone(), text(v, "url"));
             }
         }

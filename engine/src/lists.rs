@@ -73,3 +73,35 @@ pub fn read(body: &[u8]) -> Option<String> {
     let avatar = c["avatar"]["thumbnails"].as_array().and_then(|a| a.last()).map(|t| t["url"].clone());
     Some(json!({ "vids": f.vids, "shorts": f.shorts, "chans": f.chans, "more": f.more, "name": c["title"], "avatar": avatar }).to_string())
 }
+
+/// The ticket that opens a video's comments. There is none when they are turned off.
+pub fn comments_ticket(body: &[u8]) -> Option<String> {
+    let v: Value = serde_json::from_slice(body).ok()?;
+    let part = v["contents"]["twoColumnWatchNextResults"]["results"]["results"]["contents"].as_array()?.iter().map(|c| &c["itemSectionRenderer"]).find(|s| s["sectionIdentifier"] == "comment-item-section")?;
+    seek(part, "token", &|s| s.len() > 10).map(String::from)
+}
+
+pub fn comments(body: &[u8]) -> Option<String> {
+    let v: Value = serde_json::from_slice(body).ok()?;
+    // The words and names arrive apart from the list that puts them in order.
+    let words: std::collections::HashMap<&str, &Value> = v["frameworkUpdates"]["entityBatchUpdate"]["mutations"].as_array().into_iter().flatten()
+        .map(|m| &m["payload"]["commentEntityPayload"]).filter_map(|c| Some((c["key"].as_str()?, c))).collect();
+    let (mut out, mut sorts, mut count, mut more) = (vec![], vec![], String::new(), None);
+    let ticket = |v: &Value| seek(v, "token", &|s| s.len() > 10).map(String::from);
+    let steps = v["onResponseReceivedEndpoints"].as_array()?;
+    for i in steps.iter().flat_map(|e| ["reloadContinuationItemsCommand", "appendContinuationItemsAction"].into_iter().flat_map(|k| e[k]["continuationItems"].as_array().into_iter().flatten())) {
+        let (head, thread) = (&i["commentsHeaderRenderer"], &i["commentThreadRenderer"]);
+        if head.is_object() {
+            count = head["countText"]["runs"][0]["text"].as_str().unwrap_or("").into();
+            for s in head["sortMenu"]["sortFilterSubMenuRenderer"]["subMenuItems"].as_array().into_iter().flatten() { sorts.push(json!({ "name": s["title"], "token": ticket(&s["serviceEndpoint"]) })); }
+        } else if i["continuationItemRenderer"].is_object() { more = ticket(i); }
+        else {
+            let model = if thread.is_object() { &thread["commentViewModel"]["commentViewModel"] } else { &i["commentViewModel"] };
+            let Some(c) = model["commentKey"].as_str().and_then(|k| words.get(k)) else { continue };
+            let (a, t) = (&c["author"], &c["toolbar"]);
+            out.push(json!({ "author": a["displayName"], "channelId": a["channelId"], "avatar": a["avatarThumbnailUrl"], "creator": a["isCreator"], "when": c["properties"]["publishedTime"], "text": text(&c["properties"]["content"]),
+                "likes": t["likeCountNotliked"].as_str().map(str::trim).filter(|s| !s.is_empty() && *s != "0"), "replies": t["replyCount"], "more": ticket(&thread["replies"]) }));
+        }
+    }
+    Some(json!({ "comments": out, "count": count, "sorts": sorts, "more": more }).to_string())
+}

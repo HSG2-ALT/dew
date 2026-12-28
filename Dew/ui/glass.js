@@ -37,7 +37,7 @@ const Glass = (() => {
     d.fill(flat);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       // The middle is flat glass: skip straight over it.
-      if (y > bezel + r && y < h - bezel - r && x > bezel && x < w - bezel) { x = w - Math.ceil(bezel) - 1; continue; }
+      if (y > bezel + r && y < h - bezel - r && x > bezel && x < w - bezel) { x = Math.max(x, w - Math.floor(bezel) - 1); continue; }
       const px = x + .5 - hx, py = y + .5 - hy, qx = Math.abs(px) - (hx - r), qy = Math.abs(py) - (hy - r);
       const ox = Math.max(qx, 0), oy = Math.max(qy, 0), len = Math.hypot(ox, oy);
       const depth = r - len - Math.min(Math.max(qx, qy), 0);
@@ -58,7 +58,7 @@ const Glass = (() => {
     const w = W, h = H, r = R0, bezel = Math.min(9, B0), c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d', { willReadFrequently: true }), im = g.createImageData(w, h), d = im.data, hx = w / 2, hy = h / 2, lx = -.5, ly = -.866;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      if (y > bezel + r && y < h - bezel - r && x > bezel && x < w - bezel) { x = w - Math.ceil(bezel) - 1; continue; }
+      if (y > bezel + r && y < h - bezel - r && x > bezel && x < w - bezel) { x = Math.max(x, w - Math.floor(bezel) - 1); continue; }
       const px = x + .5 - hx, py = y + .5 - hy, qx = Math.abs(px) - (hx - r), qy = Math.abs(py) - (hy - r), ox = Math.max(qx, 0), oy = Math.max(qy, 0), len = Math.hypot(ox, oy);
       const depth = r - len - Math.min(Math.max(qx, qy), 0); if (depth < 0 || depth >= bezel) continue;
       let nx = 0, ny = 0; if (len > 0) { nx = ox / len * Math.sign(px); ny = oy / len * Math.sign(py); } else if (qx > qy) nx = Math.sign(px); else ny = Math.sign(py);
@@ -123,5 +123,5 @@ const Glass = (() => {
   root.setProperty('--smooth', smooth.ease); root.setProperty('--smooth-t', smooth.ms + 'ms'); root.setProperty('--snap', snap.ease); root.setProperty('--snap-t', snap.ms + 'ms');
 
   document.querySelectorAll('[data-lens]').forEach(add);
-  return { fit, forget, look, smooth, snap, calm: () => calm.matches };
+  return { add, fit, forget, look, smooth, snap, calm: () => calm.matches };
 })();

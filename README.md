@@ -5,9 +5,12 @@ A calm, quick video app for Windows and Linux, with a liquid glass interface tha
 - **Home** greets you with videos picked from what you watch.
 - **Drops** is a stack of short videos. Each one says why it's there.
 - **Following** gathers new videos from the channels you follow.
+- **Subtitles** sit on their own piece of glass. Change the look, letters, colour, size and timing, or drag them where you want.
+- **Comments** load under a video when you scroll to them, with replies.
+- **YouTube sign-in** by code or QR brings in the channels you follow and the videos you liked. It can only look, never change anything. You register the app with Google once, for free; Dew shows how.
 - **Library** holds your downloads, saved videos, history and settings.
 
-What Dew learns about you stays on your device. There's no account.
+What Dew learns about you stays on your device. Signing in is optional.
 
 ## Download
 
@@ -21,7 +24,7 @@ Get the newest version from the [Releases page](https://github.com/HSG2-ALT/dew/
 | | |
 |---|---|
 | Windows 10 and 11 | Works |
-| Linux (WebKitGTK 4.1) | Experimental: built automatically, not tested yet |
+| Linux (WebKitGTK 4.1) | Experimental: opens on an automatic test machine, playback not tried yet |
 
 ## How it fits together
 

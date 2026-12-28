@@ -211,9 +211,10 @@ async function channel(my, id) {
 const UNIT = { s: 1, m: 60, h: 3600, d: 86400, w: 604800, mo: 2592000, y: 31536000 };
 const age = t => { const m = (t || '').match(/(\d+)\s*(mo|[smhdwy])/i); return m ? m[1] * UNIT[m[2].toLowerCase()] : 1e12; };
 async function following(my) {
-  if (!mem.follows.length) return page.replaceChildren(empty('Follow a channel', 'New videos from the channels you follow show up here. Open any channel and choose Follow.'));
+  if (!mem.follows.length) return page.replaceChildren(empty('Follow a channel', 'New videos from the channels you follow show up here. Open any channel and choose Follow, or bring your subscriptions from YouTube.', h('a', { class: 'btn main', href: '#/signin' }, 'Sign in to YouTube')));
   const grid = h('div', { class: 'grid' }, ghosts(12)); page.replaceChildren(h('div', { class: 'head' }, h('h1', {}, 'Following')), grid);
-  const got = await Promise.allSettled(mem.follows.map(async c => owned((await uploads(c.id)).vids.slice(0, 12), c))); if (my !== turn) return;
+  // A few at a time, so a long list of subscriptions doesn't flood the connection.
+  const line = mem.follows.slice(0, 150), got = []; await Promise.all(Array.from({ length: 8 }, async () => { while (line.length && my === turn) { const c = line.shift(); try { got.push({ status: 'fulfilled', value: owned((await uploads(c.id)).vids.slice(0, 12), c) }); } catch (reason) { got.push({ status: 'rejected', reason }); } } })); if (my !== turn) return;
   const ok = got.filter(r => r.status === 'fulfilled').flatMap(r => r.value); if (!ok.length) throw got[0].reason || new Error('No videos came back. Try again.');
   ok.sort((a, b) => age(a.age) - age(b.age)); ambient(ok[0].id);
   pour(grid, ok.slice(0, 90).map(v => tile(v)));
@@ -243,11 +244,13 @@ function looks(body) {
   };
   body.append(group('Glass', 'glass', [['clear', 'Clear', 'Bends what is behind it', ''], ['frosted', 'Frosted', 'Easier to read over pictures', 'mist']]),
     group('Theme', 'theme', [['auto', 'Match system', 'Follows your PC', 'both'], ['light', 'Light', 'Always light', 'day'], ['dark', 'Dark', 'Always dark', 'night']]));
+  body.append(h('section', { class: 'set' }, h('h2', {}, 'Subtitles'), Captions.demo(), h('div', { class: 'tuner' }, Captions.controls(route))),
+    h('section', { class: 'set' }, h('h2', {}, 'YouTube account'), h('p', { class: 'lead' }, 'Bring in the channels you subscribe to, by scanning a code with your phone.'), h('a', { class: 'btn', href: '#/signin' }, 'YouTube sign-in')));
   const ws = Taste.words(12), cs = Taste.chans(6);
   body.append(h('section', { class: 'set' }, h('h2', {}, 'What Dew thinks you like'), h('p', { class: 'lead' }, ws.length ? 'Worked out from what you finish, like and skip. It stays on this device.' : 'Nothing yet. Watch a few videos and your favourites show up here.'),
     ws.length > 0 && h('div', { class: 'chips likes' }, [...cs, ...ws].map(x => h('span', { class: 'like', style: `--w:${Math.min(1, x.w / 8).toFixed(2)}` }, x.name))),
     ws.length > 0 && h('button', { class: 'btn', onclick: () => { Taste.forget(); mem.feedAt = 0; kept = null; toast('Dew starts learning again from scratch'); route(); } }, 'Start over')));
-  body.append(h('section', { class: 'set' }, h('h2', {}, 'Keyboard shortcuts'), h('dl', { class: 'keys' }, [['Space', 'Play or pause'], ['Left and right arrows', 'Back or forward 5 seconds'], ['Up and down arrows', 'Volume, or the next short video'], ['F', 'Full screen'], ['M', 'Mute'], ['C', 'Captions'], ['/', 'Search']].flatMap(([k, d]) => [h('dt', {}, k), h('dd', {}, d)]))));
+  body.append(h('section', { class: 'set' }, h('h2', {}, 'Keyboard shortcuts'), h('dl', { class: 'keys' }, [['Space', 'Play or pause'], ['Left and right arrows', 'Back or forward 5 seconds'], ['Up and down arrows', 'Volume, or the next short video'], ['F', 'Full screen'], ['M', 'Mute'], ['C', 'Subtitles on or off'], ['/', 'Search']].flatMap(([k, d]) => [h('dt', {}, k), h('dd', {}, d)]))));
 }
 function dress() { document.documentElement.style.colorScheme = mem.theme === 'auto' ? '' : mem.theme; Glass.look(mem.glass === 'frosted'); tones(); }
 
@@ -293,6 +296,8 @@ function openSheet(anchor, ...kids) {
   document.body.append(s);
   const a = anchor.getBoundingClientRect(), w = s.offsetWidth, t = s.offsetHeight;
   const to = { x: Math.max(12, Math.min(innerWidth - w - 12, a.right - w)), y: a.top - t - 10 > 50 ? a.top - t - 10 : Math.max(12, Math.min(innerHeight - t - 12, a.bottom + 10)), w, h: t, r: 28 };
+  // Subtitle settings open beside the picture, so you can see what you change.
+  if (inner.querySelector('.tuner')) { const q = stage.getBoundingClientRect(); to.x = Math.min(innerWidth - w - 12, q.right + 12); to.y = Math.max(12, Math.min(innerHeight - t - 12, q.top)); $('#caps').style.setProperty('--shove', Math.max(0, q.right - to.x) + 'px'); }
   s.style.colorScheme = stage.contains(anchor) ? 'dark' : '';
   Morph.open(s, inner, to, again ? null : a);
   s.querySelector('button')?.focus({ focusVisible: false, preventScroll: true });
@@ -328,7 +333,7 @@ function glow(box, id) {
 }
 function stop() {
   learned(); remember(); stream?.close(); stream = null; now_playing = {}; video.removeAttribute('src'); video.load();
-  video.querySelectorAll('track').forEach(t => t.remove());
+  Captions.stop(); Comments.stop();
   document.body.classList.remove('playing'); stage.className = '';
   if (document.pictureInPictureElement) document.exitPictureInPicture();
   document.title = 'Dew';
@@ -370,7 +375,7 @@ async function watch(my, id) {
   now_playing.info = info; about(info); arrive([...$('#about').children], { y: 16, step: 45 }); document.title = info.title + ' - Dew';
   const pos = seen(id)?.pos || 0;
   if (info.live) video.src = info.live; else stream = new Stream(video, info, pos, mem.quality, broke);
-  captions(info); video.playbackRate = mem.speed; video.play().catch(() => { });
+  Captions.start(info); video.playbackRate = mem.speed; video.play().catch(() => { });
 }
 async function playFile(my, key) {
   if (now_playing.key === key) return;
@@ -400,27 +405,16 @@ function about(i) {
   const when = i.date && new Date(`${i.date.slice(0, 4)}-${i.date.slice(4, 6)}-${i.date.slice(6)}T12:00`).toLocaleDateString('en', { dateStyle: 'medium' });
   const box = h('div', { class: 'desc' }, h('div', { class: 'facts' }, i.views != null && h('span', {}, count(i.views) + (i.live ? ' watching' : ' views')), when && h('span', {}, when)), desc);
   if (src.length > 160 || src.split('\n').length > 3) { const b = h('button', { onclick: () => { b.textContent = box.classList.toggle('open') ? 'Show less' : 'Show more'; } }, 'Show more'); box.append(b); } else box.classList.add('open');
-  $('#about').replaceChildren(h('h1', {}, i.title), h('div', { class: 'line' }, h('div', { class: 'chan' }, h('a', { href: '#/channel/' + c.id }, i.channel || ''), i.subscribers && h('p', {}, count(i.subscribers) + ' subscribers')), f, s, !i.live && d), box);
+  $('#about').replaceChildren(h('h1', {}, i.title), h('div', { class: 'line' }, h('div', { class: 'chan' }, h('a', { href: '#/channel/' + c.id }, i.channel || ''), i.subscribers && h('p', {}, count(i.subscribers) + ' subscribers')), f, s, !i.live && d), box); Comments.show(i.id, $('#about'));
 }
 
 /* ---------- controls ---------- */
-function captions(info) {
-  video.querySelectorAll('track').forEach(t => t.remove());
-  const b = $('[data-do=subs]'); b.disabled = !info.subs.length; b.setAttribute('aria-pressed', false);
-  const pick = info.subs.find(s => /^en/.test(s.lang)) || info.subs[0];
-  if (pick && mem.subs) useCaptions(pick);
-}
-function useCaptions(s) {
-  video.querySelectorAll('track').forEach(t => t.remove()); mem.subs = !!s; keep();
-  $('[data-do=subs]').setAttribute('aria-pressed', !!s); now_playing.sub = s?.lang; if (!s) return;
-  const t = h('track', { kind: 'subtitles', srclang: s.lang.split('-')[0], label: s.name, src: `/subs/${now_playing.id}/${encodeURIComponent(s.lang)}`, default: true }); video.append(t); t.track.mode = 'showing';
-}
 const DO = {
   play: () => video.paused ? video.play().catch(() => { }) : video.pause(),
   rewind: b => { lean(b, -1); jump(-10); }, skip: b => { lean(b, 1); jump(10); },
   mute: () => { video.muted = !video.muted; },
-  subs: b => { const l = now_playing.info?.subs || []; if (l.length === 1) return useCaptions(now_playing.sub ? null : l[0]);
-    openSheet(b, h('h3', {}, 'Captions'), ...[null, ...l].map(s => h('button', { 'aria-pressed': (s?.lang || undefined) === now_playing.sub, onclick: () => { useCaptions(s); closeSheet(); } }, h('span', {}, s ? s.name : 'Off')))); },
+  subs: b => Captions.open(b),
+
   tune: b => {
     if (!$('#sheet').hidden && $('#sheet').anchor === b) return closeSheet();
     const q = (label, on, go) => h('button', { 'aria-pressed': on, onclick: () => { closeSheet(); go(); } }, h('span', {}, label), h('span', {}, on ? 'On' : ''));
@@ -494,7 +488,7 @@ addEventListener('keydown', e => {
   if (e.target.matches?.('button, a') && (e.key === ' ' || e.key === 'Enter')) return;
   if (e.target.matches?.('#vol') && e.key.startsWith('Arrow')) return;
   const go = jump, k = e.key.toLowerCase();
-  const act = { ' ': DO.play, k: DO.play, f: DO.full, m: DO.mute, c: () => DO.subs($('[data-do=subs]')), i: DO.pip, j: () => go(-10), l: () => go(10), arrowleft: () => go(-5), arrowright: () => go(5),
+  const act = { ' ': DO.play, k: DO.play, f: DO.full, m: DO.mute, c: () => Captions.toggle(), i: DO.pip, j: () => go(-10), l: () => go(10), arrowleft: () => go(-5), arrowright: () => go(5),
     arrowup: () => { video.volume = Math.min(1, video.volume + .05); }, arrowdown: () => { video.volume = Math.max(0, video.volume - .05); } }[k];
   if (!act || (document.body.dataset.view !== 'watch' && k !== 'k' && k !== 'm')) return;
   if (k === 'c' && $('[data-do=subs]').disabled) return;
@@ -564,10 +558,12 @@ addEventListener('scroll', () => { document.body.classList.toggle('scrolled', sc
 addEventListener('resize', () => { Dock.settle(true); settle(); });
 new MutationObserver(settle).observe(page, { childList: true, subtree: true });
 /* ---------- getting around ---------- */
-const PLACE = { home: 0, drops: 1, following: 2, library: 3, search: 4, channel: 5 }, TABS = ['downloads', 'saved', 'history', 'look'];
+const PLACE = { home: 0, drops: 1, following: 2, library: 3, search: 4, channel: 5, signin: 3.5 }, TABS = ['downloads', 'saved', 'history', 'look'];
 let placed = 0;
 const spots = new Map(); let here = '', hero = null, back = false;
-navigation.addEventListener('navigate', e => { back = e.navigationType === 'traverse'; });
+if (window.navigation) navigation.addEventListener('navigate', e => { back = e.navigationType === 'traverse'; });
+// Linux's web engine doesn't say which way you're going, so remember the way you came.
+else { const trail = [location.hash]; addEventListener('hashchange', () => { back = trail.at(-2) === location.hash; if (back) trail.pop(); else trail.push(location.hash); }, true); }
 document.addEventListener('click', e => { const a = e.target.closest('a[data-id], a[href^="#/file/"]'); hero = a && (a.classList.contains('pic') ? a : a.closest('.tile, .row')?.querySelector('.pic')); }, true);
 // The player glides from wherever it was, or from the thumbnail you chose, to its new place.
 function route() {
@@ -594,7 +590,7 @@ async function enter() {
   const spot = (PLACE[view] ?? 6) + (view === 'library' ? TABS.indexOf(arg) / 10 : 0), way = returning ? -1 : Math.sign(spot - placed) || 1; placed = spot;
   if (view !== 'watch' && !Glass.calm()) page.animate([{ opacity: 0, transform: 'translateX(' + way * 44 + 'px)' }, { opacity: 1, offset: .4 }, { opacity: 1, transform: 'none' }], { duration: Glass.smooth.ms, easing: Glass.smooth.ease });
   try {
-    await ({ home, search, channel, following, library, watch, file: playFile, drops: Drops.show }[name || 'home'] || home)(my, arg);
+    await ({ home, search, channel, following, library, watch, signin: Account.page, file: playFile, drops: Drops.show }[name || 'home'] || home)(my, arg);
     if (my === turn && returning) { scrollTo(0, spots.get(here) || 0); }
   } catch (e) { if (my === turn) page.replaceChildren(trouble(e, route)); }
 }
@@ -609,8 +605,9 @@ face($('#back'), 'back', 'Back'); $('#back').onclick = () => history.length > 1 
 for (const [k, n, d] of [['home', 'Home', 'Videos picked for you'], ['drops', 'Drops', 'Short videos'], ['following', 'Following', 'New from channels you follow'], ['library', 'Library', 'Downloads, saved and settings']]) { const a = $(`[data-tab=${k}]`); face(a, k, n); a.title = d; a.append(h('small', {}, n)); }
 $('#find').prepend(icon('search'));
 for (const b of $$('[data-win]')) { b.append(icon(b.dataset.win)); b.onclick = () => api('window/' + b.dataset.win, {}); }
-face($('[data-do=subs]'), 'subs', 'Captions'); face($('[data-do=tune]'), 'tune', 'Quality and speed'); face($('[data-do=pip]'), 'pip', 'Picture in picture'); face($('[data-do=full]'), 'full', 'Full screen'); face($('[data-do=open]'), 'open', 'Back to video'); face($('[data-do=stop]'), 'close', 'Close player'); face($('[data-do=rewind]'), 'rewind', 'Back 10 seconds'); face($('[data-do=skip]'), 'skip', 'Forward 10 seconds');
+face($('[data-do=subs]'), 'subs', 'Subtitles'); face($('[data-do=tune]'), 'tune', 'Quality and speed'); face($('[data-do=pip]'), 'pip', 'Picture in picture'); face($('[data-do=full]'), 'full', 'Full screen'); face($('[data-do=open]'), 'open', 'Back to video'); face($('[data-do=stop]'), 'close', 'Close player'); face($('[data-do=rewind]'), 'rewind', 'Back 10 seconds'); face($('[data-do=skip]'), 'skip', 'Forward 10 seconds');
 $('[data-tab=library]').append(h('span', { id: 'ring' }));
-dress(); faces(); drawVol(); poll(); route(); setTimeout(() => Drops.ready(), 9000);
+addEventListener('DOMContentLoaded', () => { dress(); faces(); drawVol(); poll(); route(); setTimeout(() => Drops.ready(), 9000); });
 // Lay the player out once, unseen, while nothing else is happening, so the first video opens smoothly.
+window.requestIdleCallback ||= f => setTimeout(f, 60);
 setTimeout(() => requestIdleCallback(() => { if (document.body.dataset.view === 'watch' || now_playing.id) return; document.body.classList.add('warm'); setTimeout(() => document.body.classList.remove('warm'), 1300); }), 1200);

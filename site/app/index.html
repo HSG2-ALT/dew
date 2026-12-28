@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="glass.css">
 <link rel="stylesheet" href="drops.css">
 <link rel="stylesheet" href="web.css">
+<link rel="stylesheet" href="more.css">
 </head>
 <body data-view="home">
 <svg id="lenses" width="0" height="0" aria-hidden="true"></svg>
@@ -32,7 +33,7 @@
       <div id="stage">
         <video id="video" playsinline></video>
         <img id="poster" alt="">
-        
+        <div id="caps" class="caps" hidden><div class="cap glass" data-lens="20" data-bezel="15" data-thick="26" data-frost="2.4"></div></div>
         <div id="note" role="status"></div>
         <div id="controls">
           <div id="line">
@@ -51,7 +52,7 @@
               <button data-do="skip" aria-label="Forward 10 seconds" title="Forward 10 seconds"></button>
             </div>
             <div id="tools" class="glass" data-lens="24" data-bezel="21" data-thick="32" data-frost="1.2">
-              <button data-do="subs" aria-label="Captions"></button>
+              <button data-do="subs" aria-label="Subtitles"></button>
               <button data-do="tune" aria-label="Quality and speed"></button>
               <button data-do="pip" aria-label="Picture in picture"></button>
               <button data-do="full" aria-label="Full screen"></button>
@@ -93,5 +94,7 @@
 <script src="taste.js"></script>
 <script src="drops.js"></script>
 <script src="app.js"></script>
+<script src="captions.js"></script>
+<script src="social.js"></script>
 </body>
 </html>

@@ -28,7 +28,9 @@ const WEB = (() => {
   async function api(path, body) {
     const [p, q] = path.split('?'), [a, b] = p.split('/');
     if (a === 'suggest') { const t = decodeURIComponent(q.slice(2)); return [t, find(t).map(c => c.title).slice(0, 6)]; }
+    if (a === 'google') throw new Error('Signing in works in the Dew app for your computer. This website never asks for your account.');
     if (a === 'tube') {
+      if (b === 'comments') return { comments: [], sorts: [], more: null };
       if (body.continuation) return list([]);
       if (b === 'search') { const r = find(body.query), l = /#shorts/.test(body.query) && r.length < 3 ? C : r; return list(l, { chans: [...new Set(r.map(c => c.channel))].slice(0, 1).filter(n => body.query.toLowerCase().includes(n.split(' ')[0].toLowerCase())).map(n => ({ id: C.find(c => c.channel === n).channelId, name: n, avatar: face(n), note: 'Dew samples' })) }); }
       if (b === 'next') { const c = clip(body.videoId); return list(mix(C.filter(x => x !== c)).sort((x, y) => c ? (y.channel === c.channel) - (x.channel === c.channel) : 0)); }
@@ -38,7 +40,7 @@ const WEB = (() => {
       const c = clip(b), base = { id: b, chapters: [], subs: [], live: '', formats: [] };
       if (isYT(b)) return { ...base, yt: true, title: 'YouTube video', channel: 'YouTube', channelId: '', description: 'Playing in YouTube\'s own player, so its buttons and ads are YouTube\'s. The app for your computer finds the title, picks the quality and can save videos.' };
       if (!c) throw new Error("That video isn't on this website. The app for your computer plays all of YouTube.");
-      const t = b.endsWith('t'); return { ...base, title: c.title, channel: c.channel, channelId: c.channelId, duration: SECONDS, description: c.about + '\n\nThis is a sample made for Dew\'s website. Every picture and sound in it was generated in code.', formats: [{ itag: 'v', video: true, codec: 'avc1', note: t ? '540p' : '540p', height: 540, fps: 30, size: 600000 }, { itag: 'a', video: false, codec: 'mp4a.40.2', lang: 0, abr: 64, size: 0 }] };
+      const t = b.endsWith('t'); return { ...base, subs: [{ lang: 'en', name: 'English', auto: false }], title: c.title, channel: c.channel, channelId: c.channelId, duration: SECONDS, description: c.about + '\n\nThis is a sample made for Dew\'s website. Every picture and sound in it was generated in code.', formats: [{ itag: 'v', video: true, codec: 'avc1', note: t ? '540p' : '540p', height: 540, fps: 30, size: 600000 }, { itag: 'a', video: false, codec: 'mp4a.40.2', lang: 0, abr: 64, size: 0 }] };
     }
     if (a === 'downloads') return jobs.map(j => ({ ...j })).reverse();
     if (a === 'download') {
@@ -52,6 +54,11 @@ const WEB = (() => {
     return { ok: true };
   }
   const thumb = (id, big) => clip(id) ? `clips/${id}.jpg` : `https://i.ytimg.com/vi/${id}/${big ? 'hqdefault' : 'mqdefault'}.jpg`;
+  // The samples' subtitles are their own descriptions, a line at a time.
+  const subs = id => {
+    const c = clip(id), at = s => '00:00:' + s.toFixed(3).padStart(6, '0');
+    return new Response('WEBVTT\n\n' + [c.title, c.about, 'Drag these words anywhere you like', 'Press CC to change how they look'].map((t, i) => at(i * 3.5) + ' --> ' + at(i * 3.5 + 3.3) + '\n' + t).join('\n\n'));
+  };
   const job = key => jobs.find(j => j.key === key)?.id;
-  return { api, thumb, still: key => thumb(job(key)), file: key => `clips/${job(key)}.mp4`, SECONDS, topics: ['Calm', 'Night', 'Nature', 'Water', 'Making', 'Space', 'Sky', 'Winter', 'Summer', 'Forest'] };
+  return { api, thumb, subs, still: key => thumb(job(key)), file: key => `clips/${job(key)}.mp4`, SECONDS, topics: ['Calm', 'Night', 'Nature', 'Water', 'Making', 'Space', 'Sky', 'Winter', 'Summer', 'Forest'] };
 })();

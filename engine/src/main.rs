@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 mod downloads;
+mod google;
 mod lists;
 mod mp4;
 mod net;
@@ -26,6 +27,7 @@ pub struct App {
     pub paths: Paths,
     pub resolver: resolver::Resolver,
     pub downloads: downloads::Downloads,
+    google: google::Google,
     window: Mutex<EventLoopProxy<Act>>,
 }
 
@@ -63,7 +65,7 @@ fn main() {
     os::use_exe_icon(&window);
 
     let app = Arc::new(App {
-        resolver: resolver::Resolver::new(&paths), downloads: downloads::Downloads::new(&paths), paths, window: Mutex::new(events.create_proxy()),
+        resolver: resolver::Resolver::new(&paths), downloads: downloads::Downloads::new(&paths), google: google::Google::new(&paths), paths, window: Mutex::new(events.create_proxy()),
     });
     app.resolver.warm_up();
 
@@ -151,11 +153,23 @@ fn api(app: &Arc<App>, a: &str, b: &str, query: &str, body: &[u8]) -> Res<Reply>
     let send = |act| { let _ = app.window.lock().unwrap().send_event(act); };
     match (a, b) {
         ("tube", "search" | "next" | "browse") => {
-            let mut v = read()?;
-            v["context"] = json!({ "client": { "clientName": "WEB", "clientVersion": "2.20261201.00.00", "hl": "en", "gl": os::region() } });
-            let raw = net::post(&format!("https://www.youtube.com/youtubei/v1/{b}?prettyPrint=false"), v.to_string())?;
-            return lists::read(&raw).map(Reply::json).ok_or_else(|| Fail::new(502, "YouTube sent an answer Dew couldn't read. Try again."));
+            return lists::read(&tube(b, read()?)?).map(Reply::json).ok_or_else(unreadable);
         }
+        // Comments sit behind a ticket that comes with the video's own page.
+        ("tube", "comments") => {
+            let mut v = read()?;
+            if v["continuation"].is_null() {
+                match lists::comments_ticket(&tube("next", v)?) { Some(t) => v = json!({ "continuation": t }), None => return Ok(Reply::json("{\"comments\":[],\"off\":true}")) }
+            }
+            return lists::comments(&tube("next", v)?).map(Reply::json).ok_or_else(unreadable);
+        }
+        ("google", "status") => return Ok(Reply::json(app.google.status())),
+        ("google", "setup") => app.google.setup(&read()?)?,
+        ("google", "begin") => return app.google.begin().map(Reply::json),
+        ("google", "poll") => return app.google.poll().map(Reply::json),
+        ("google", "subs") => return app.google.subscriptions().map(Reply::json),
+        ("google", "liked") => return app.google.liked().map(Reply::json),
+        ("google", "out") => app.google.sign_out(),
         ("suggest", _) => return Ok(Reply::json(net::get(&format!("https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=en&{query}"))?)),
         ("resolve", id) => return Ok(Reply::json(app.resolver.get(id)?.public.clone())),
         ("downloads", _) => return Ok(Reply::json(app.downloads.list())),
@@ -172,6 +186,12 @@ fn api(app: &Arc<App>, a: &str, b: &str, query: &str, body: &[u8]) -> Res<Reply>
         _ => return Err(gone()),
     }
     Ok(Reply::ok())
+}
+
+fn unreadable() -> Fail { Fail::new(502, "YouTube sent an answer Dew couldn't read. Try again.") }
+fn tube(what: &str, mut v: Value) -> Res<Vec<u8>> {
+    v["context"] = json!({ "client": { "clientName": "WEB", "clientVersion": "2.20261201.00.00", "hl": "en", "gl": os::region() } });
+    net::post(&format!("https://www.youtube.com/youtubei/v1/{what}?prettyPrint=false"), v.to_string())
 }
 
 fn file(p: &Path) -> Res<Reply> {

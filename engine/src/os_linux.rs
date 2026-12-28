@@ -41,6 +41,13 @@ pub fn open_web(url: &str) {
 pub fn reveal(file: Option<&Path>, folder: &Path) {
     let _ = Command::new("xdg-open").arg(file.and_then(Path::parent).unwrap_or(folder)).spawn();
 }
+/// Kept in a file only this user can open.
+pub fn put_secret(to: &Path, b: &[u8]) -> io::Result<()> {
+    use std::{io::Write, os::unix::fs::OpenOptionsExt};
+    let _ = fs::remove_file(to);
+    fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(to)?.write_all(b)
+}
+pub fn take_secret(from: &Path) -> Option<String> { fs::read_to_string(from).ok() }
 pub fn write_at(f: &fs::File, b: &[u8], at: u64) -> io::Result<usize> { f.write_at(b, at) }
 pub fn move_file(from: &Path, to: &Path) -> io::Result<()> {
     if fs::rename(from, to).is_ok() { return Ok(()); }

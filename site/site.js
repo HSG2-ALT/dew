@@ -38,7 +38,7 @@ $('.likes').append(...TAGS.map(t => { const b = el('button', '', t[0].toUpperCas
 
 /* ---------- downloads ---------- */
 const ua = navigator.userAgent, mine = /Android/.test(ua) ? '' : /Windows/.test(ua) ? 'Windows' : /Linux|X11/.test(ua) ? 'Linux' : '';
-const WAYS = [['Windows', 'Windows 10 and 11. Unpack it and open Dew.', 'Dew-windows.zip'], ['Linux', '64-bit, with WebKitGTK 4.1. Unpack it and run Dew.', 'Dew-linux.tar.gz'], ['GitHub', 'Read the code, report a problem or build it yourself.', '']];
+const WAYS = [['Windows', 'Windows 10 and 11. Open the file and Dew installs itself.', 'Dew-Setup.exe'], ['Linux', 'One file, for 64-bit Linux with WebKitGTK 4.1. Experimental.', 'Dew.AppImage'], ['GitHub', 'Read the code, report a problem or build it yourself.', '']];
 $('.ways').append(...WAYS.map(([n, d, f]) => { const r = el('div', 'way' + (n === mine ? ' yours' : ''), `<b>${n}</b><span>${d}</span>`), a = el('a', 'btn', REPO ? (f ? 'Download' : 'Open GitHub') : 'Coming soon'); if (REPO) a.href = `https://github.com/${REPO}` + (f ? `/releases/latest/download/${f}` : ''); else a.setAttribute('aria-disabled', 'true'); r.append(a); return r; }));
 if (mine) $('#best').textContent = 'Download for ' + mine; if (REPO) { $('.repo').href = `https://github.com/${REPO}`; if (mine) $('#best').href = `https://github.com/${REPO}/releases/latest/download/` + WAYS.find(w => w[0] === mine)[2]; }
 $('.note').textContent = REPO ? 'Windows may warn about an app it hasn’t seen before, because Dew isn’t signed.' : 'Dew isn’t public yet. The downloads appear here once it is.';

@@ -6,7 +6,7 @@ $ui = Join-Path (Split-Path $site -Parent) 'Dew\ui'
 $app = Join-Path $site 'app'
 $u = New-Object Text.UTF8Encoding $false
 New-Item -ItemType Directory -Force $app | Out-Null
-foreach ($f in 'icons.js', 'icons-licence.txt', 'glass.js', 'motion.js', 'taste.js', 'style.css', 'glass.css', 'drops.css') { Copy-Item "$ui\$f" $app -Force }
+foreach ($f in 'icons.js', 'icons-licence.txt', 'glass.js', 'motion.js', 'taste.js', 'style.css', 'glass.css', 'drops.css', 'more.css', 'social.js') { Copy-Item "$ui\$f" $app -Force }
 foreach ($f in 'web.js', 'player.js', 'web.css') { Copy-Item "$PSScriptRoot\$f" $app -Force }
 
 function Convert-File($name, $swaps) {
@@ -33,6 +33,7 @@ Convert-File 'app.js' @(
     "'Move to Recycle Bin'", "'Remove from list'",
     "if (done && !j.missing) toast('Moved to Recycle Bin');", ''
 )
+Convert-File 'captions.js' @("await fetch(``/subs/`${now_playing.id}/`${encodeURIComponent(s.lang)}``)", 'WEB.subs(now_playing.id)')
 Convert-File 'drops.js' @("const tall = id => ``https://i.ytimg.com/vi/`${id}/oardefault.jpg``;", 'const tall = id => WEB.thumb(id);')
 Convert-File 'index.html' @(
     '<title>Dew</title>', "<title>Dew in your browser</title>",
